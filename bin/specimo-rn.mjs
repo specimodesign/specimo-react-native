@@ -10,6 +10,8 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseUiDump, toSnapshot, parseDensity, parseInsets, ROOT_ID } from '../src/android.mjs';
 import { cropAndScale } from '../src/image.mjs';
+import { parseTreeLog } from '../src/tree-log.js';
+import { randomBytes } from 'node:crypto';
 
 const HELP = `Usage: specimo-rn capture --scheme <scheme> --screen <key>[:<state>] [--screen …] [options]
 
@@ -28,6 +30,8 @@ Options:
   --serial <id>          adb device serial when several are connected
   --timeout <ms>         Wait for each screen to appear and settle (default 20000)
   --keep-animations      Don't turn the device's animations off
+  --no-tree              Don't collect the measured tree the app reports (snapshots are then estimated from frames
+                         when imported). Without it, the device log is cleared before each screen
 `;
 
 const { values: o, positionals } = parseArgs({
@@ -35,7 +39,7 @@ const { values: o, positionals } = parseArgs({
   options: {
     platform: { type: 'string', default: 'android' }, scheme: { type: 'string' }, package: { type: 'string' }, screen: { type: 'string', multiple: true },
     theme: { type: 'string', default: 'light' }, locale: { type: 'string' }, data: { type: 'string' }, out: { type: 'string', default: 'specimo-snapshots' }, serial: { type: 'string' },
-    timeout: { type: 'string', default: '20000' }, 'keep-animations': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+    timeout: { type: 'string', default: '20000' }, 'keep-animations': { type: 'boolean' }, 'no-tree': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   },
 });
 const die = (m) => { console.error(`specimo-rn: ${m}`); process.exit(2); };
@@ -70,6 +74,18 @@ async function dumpUntilSettled(timeout) {
   throw new Error(last ? 'the screen kept changing' : `no view with testID "${ROOT_ID}" appeared${lastErr ? ` (${lastErr})` : ''}`);
 }
 
+/** The measured tree the app printed for this capture: the screen has settled, so wait briefly for its latest report. */
+async function readTree(nonce) {
+  const t0 = Date.now();
+  let tree = null;
+  while (Date.now() - t0 < 4000) {
+    try { tree = parseTreeLog(adb(['logcat', '-d', '-s', 'ReactNativeJS:V']).toString(), nonce) ?? tree; } catch {}
+    if (tree && Date.now() - t0 > 1500) break; // give the app's later report a chance to replace an early one
+    await sleep(500);
+  }
+  return tree;
+}
+
 try {
   adb(['get-state']);
 } catch {
@@ -86,16 +102,21 @@ const insetParam = `${dp(insets.top)},${Number.isFinite(insets.bottom) && displa
 let failed = 0;
 for (const spec of o.screen) {
   const [screen, state = 'default'] = spec.split(':');
-  const url = `${o.scheme}://specimo/${encodeURIComponent(screen)}?state=${encodeURIComponent(state)}${o.data ? `&data=${encodeURIComponent(o.data)}` : ''}${o.locale ? `&locale=${encodeURIComponent(o.locale)}` : ''}&inset=${insetParam}`;
+  // DSGN-317: a nonce per capture, so the tree the app prints is matched to this screen and never to an earlier one.
+  const nonce = o['no-tree'] ? null : randomBytes(4).toString('hex');
+  const url = `${o.scheme}://specimo/${encodeURIComponent(screen)}?state=${encodeURIComponent(state)}${o.data ? `&data=${encodeURIComponent(o.data)}` : ''}${o.locale ? `&locale=${encodeURIComponent(o.locale)}` : ''}&inset=${insetParam}${nonce ? `&n=${nonce}` : ''}`;
   try {
+    if (nonce) { try { adb(['logcat', '-c']); } catch {} }
     adb(['shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', `'${url}'`, ...(o.package ? [o.package] : [])]);
     const xml = await dumpUntilSettled(Number(o.timeout));
     const base = `${screen}.${state}.${o.theme}${o.locale ? `.${o.locale}` : ''}.android`;
-    const snap = { ...toSnapshot({ nodes: parseUiDump(xml), density, insets, screen, state, theme: o.theme, image: `${base}.png` }), ...(o.locale ? { locale: o.locale } : {}) };
+    const tree = nonce ? await readTree(nonce) : null;
+    const snap = { ...toSnapshot({ nodes: parseUiDump(xml), density, insets, screen, state, theme: o.theme, image: `${base}.png`, ...(tree ? { tree } : {}) }), ...(o.locale ? { locale: o.locale } : {}) };
     const png = cropAndScale(adb(['exec-out', 'screencap', '-p']), snap.crop, snap.scale);
     fs.writeFileSync(path.join(o.out, `${base}.png`), png);
     fs.writeFileSync(path.join(o.out, `${base}.specimo.json`), JSON.stringify(snap, null, 2));
-    console.log(`✓ ${screen} (${state}, ${o.theme}): ${snap.elements.length} elements, ${snap.width}×${snap.height} dp`);
+    console.log(`✓ ${screen} (${state}, ${o.theme}): ${snap.elements.length} elements, ${snap.width}×${snap.height} dp${tree ? ', measured tree' : ''}`);
+    if (nonce && !tree) console.log(`  ${screen}: no measured tree from the app (the snapshot will be estimated from frames when imported). It needs @specimo/react-native's SpecimoScreenHost in a dev build, or installReporterHook().`);
   } catch (e) {
     failed++;
     console.error(`✗ ${screen} (${state}): ${e.message.split('\n')[0]}`);

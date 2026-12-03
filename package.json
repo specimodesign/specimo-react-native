@@ -1,6 +1,6 @@
 {
   "name": "@specimo/react-native",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shipped parity for React Native apps: open one Specimo screen, capture it on a simulator or emulator, and write snapshots for specimo check --native.",
   "license": "MIT",
   "type": "module",

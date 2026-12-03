@@ -91,7 +91,9 @@ export function toSnapshot(o) {
     });
   }
   return {
-    format: 1,
+    // DSGN-317: format 2 = format 1 plus the measured tree the app reported.
+    format: o.tree ? 2 : 1,
+    ...(o.tree ? { tree: o.tree } : {}),
     platform: 'android',
     source: 'react-native',
     screen: o.screen,

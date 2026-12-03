@@ -88,6 +88,31 @@ npx @specimo/check --native android --snapshots specimo-snapshots
 `--theme dark` switches the emulator to dark mode first. Animations are turned off unless `--keep-animations`.
 Each screen takes about 5 seconds to capture.
 
+### Measured values (Android)
+
+While it shows a Specimo screen, `SpecimoScreenHost` also reads that screen from React's own tree and prints it to the
+device log; `specimo-rn capture` collects it and writes it into the snapshot (`"format": 2`, `"tree"`). The tree holds
+what your code set: flex layout, padding and gaps, colours, radii, borders, fonts, and each component's name and
+props. `specimo import screens --native android` then builds the screen from those values, not from an estimate made
+from frames and a screenshot, and prints how much was measured:
+
+```text
+measured in the app: 42 of 48 elements · estimated: style 3, font 2
+```
+
+- **Dev builds:** nothing to set up; React's devtools hook is already there.
+- **Other builds** (a release build with the host enabled): call `installReporterHook()` from
+  `@specimo/react-native` before anything renders, at the top of your entry file.
+- The reporter only reads, runs only while a Specimo screen is shown for a capture, and sends nothing over the network.
+  What it prints to the device log is the screen itself: its text, styles, and the string, number and boolean props of
+  your components. Use mock data on screens you capture, as for any snapshot.
+- `specimo-rn capture` clears the device log before each screen, so it reads only that capture's lines.
+- `--no-tree` turns it off. If the app reports no tree, the capture says so and the snapshot works as before.
+- Component names let you map your components without touching ids: in `specimo.components.json`,
+  `"types": { "PrimaryButton": { "component": "button", "variantProp": "variant", "defaultVariant": "primary" } }`.
+- Styles this format has no place for yet (`transform`, shadows, percentage sizes…) are listed by name in the import
+  output, never dropped silently. On iOS, React Native screens are still estimated from frames.
+
 ## 3. Capture on iOS
 
 iOS uses the XCUITest helper `SpecimoSnapshot` from the Specimo Swift package. You don't need to touch the Xcode

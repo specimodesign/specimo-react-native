@@ -4,11 +4,14 @@
  *   - a deep link `<scheme>://specimo/<screen>?state=<state>&data=<variant>` (Android and iOS), used by `specimo-rn capture`;
  *   - the launch arguments `-specimoScreen <screen> -specimoState <state>` (iOS), used by the XCUITest `SpecimoSnapshot`.
  * The screen renders inside a view with testID "specimo-screen-root", the same root the iOS helper looks for.
+ * When the deep link carries a capture nonce (`n=`), the host also prints the screen's measured tree to the device log
+ * (DSGN-317, see reporter.js), so imports use the values the code set.
  * Plain JS (no JSX) so it works without a build step. Only active when `enabled` (default: __DEV__).
  */
 import React, { useEffect, useState } from 'react';
-import { Linking, Platform, Settings, StatusBar, Text, View } from 'react-native';
+import { Linking, Platform, Settings, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { parseSpecimoUrl } from './url.js';
+import { reportTree } from './reporter.js';
 
 export { parseSpecimoUrl };
 
@@ -47,6 +50,17 @@ export function SpecimoScreenHost({ screens, children = null, enabled = typeof _
       sub.remove();
     };
   }, [enabled]);
+  // DSGN-317: when a capture asks (the deep link carries a nonce), print the screen's measured tree to the device
+  // log: once after layout, and again as late content settles. The capture uses the latest complete report.
+  const nonce = target?.nonce;
+  const shown = target ? `${target.screen}:${target.state}` : null;
+  useEffect(() => {
+    if (!enabled || !nonce) return undefined;
+    let report = 0;
+    const send = () => reportTree({ nonce, report: ++report, flatten: StyleSheet.flatten });
+    const timers = [150, 1000, 3000].map((ms) => setTimeout(send, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [enabled, nonce, shown]);
   if (!target) return children;
   const render = screens[target.screen];
   const content = render
