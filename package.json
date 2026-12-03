@@ -1,0 +1,59 @@
+{
+  "name": "@specimo/react-native",
+  "version": "0.1.0",
+  "description": "Shipped parity for React Native apps: open one Specimo screen, capture it on a simulator or emulator, and write snapshots for specimo check --native.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "specimo-rn": "bin/specimo-rn.mjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.72"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
+  },
+  "homepage": "https://specimo.design/docs/shipped-parity",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/specimodesign/specimo-react-native.git"
+  },
+  "bugs": {
+    "url": "https://github.com/specimodesign/specimo-react-native/issues"
+  },
+  "keywords": [
+    "specimo",
+    "react-native",
+    "design-system",
+    "visual-testing",
+    "shipped-parity",
+    "android",
+    "ios"
+  ],
+  "author": "Specimo (https://specimo.design)",
+  "publishConfig": {
+    "access": "public"
+  }
+}

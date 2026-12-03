@@ -1,0 +1,63 @@
+/**
+ * Shows one Specimo screen instead of the app when asked to (DSGN-239), so a capture can read it exactly as designed.
+ * Two ways in:
+ *   - a deep link `<scheme>://specimo/<screen>?state=<state>&data=<variant>` (Android and iOS), used by `specimo-rn capture`;
+ *   - the launch arguments `-specimoScreen <screen> -specimoState <state>` (iOS), used by the XCUITest `SpecimoSnapshot`.
+ * The screen renders inside a view with testID "specimo-screen-root", the same root the iOS helper looks for.
+ * Plain JS (no JSX) so it works without a build step. Only active when `enabled` (default: __DEV__).
+ */
+import React, { useEffect, useState } from 'react';
+import { Linking, Platform, Settings, StatusBar, Text, View } from 'react-native';
+import { parseSpecimoUrl } from './url.js';
+
+export { parseSpecimoUrl };
+
+const ROOT_ID = 'specimo-screen-root';
+
+function fromLaunchArgs() {
+  if (Platform.OS !== 'ios' || !Settings || typeof Settings.get !== 'function') return null;
+  const screen = Settings.get('specimoScreen');
+  if (!screen) return null;
+  const locale = Settings.get('specimoLocale');
+  return { screen: String(screen), state: String(Settings.get('specimoState') || 'default'), data: undefined, ...(locale ? { locale: String(locale) } : {}) };
+}
+
+/**
+ * The screen sits below the system bars, like the design (which has none): pass `insets` from react-native-safe-area-context
+ * (`useSafeAreaInsets()`) if you use it; otherwise the Android status bar height is used.
+ * @param {{ screens: Record<string, (p: { state: string, data?: string, locale?: string }) => React.ReactNode>, children?: React.ReactNode, enabled?: boolean, insets?: { top?: number, bottom?: number } }} props
+ */
+export function SpecimoScreenHost({ screens, children = null, enabled = typeof __DEV__ !== 'undefined' ? __DEV__ : false, insets }) {
+  const [target, setTarget] = useState(() => (enabled ? fromLaunchArgs() : null));
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let live = true;
+    Linking.getInitialURL()
+      .then((u) => {
+        const t = parseSpecimoUrl(u);
+        if (live && t) setTarget(t);
+      })
+      .catch(() => undefined);
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const t = parseSpecimoUrl(url);
+      if (t) setTarget(t);
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [enabled]);
+  if (!target) return children;
+  const render = screens[target.screen];
+  const content = render
+    ? render({ state: target.state, data: target.data, locale: target.locale })
+    : React.createElement(Text, { testID: 'specimo-screen-missing' }, `Specimo: no screen "${target.screen}" registered in SpecimoScreenHost`);
+  // Order: insets the app passes (safe-area-context), the bars the capture measured (deep link), the status bar height.
+  const top = insets?.top ?? target.inset?.top ?? (Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0);
+  const bottom = insets?.bottom ?? target.inset?.bottom ?? 0;
+  return React.createElement(
+    View,
+    { key: `${target.screen}:${target.state}`, style: { flex: 1, paddingTop: top, paddingBottom: bottom } },
+    React.createElement(View, { testID: ROOT_ID, collapsable: false, style: { flex: 1 } }, content),
+  );
+}

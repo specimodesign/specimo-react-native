@@ -1,0 +1,2 @@
+        InsetsSource id=2e580000 type=statusBars frame=[0,0][1080,136] visible=true flags= insetsRoundedCornerFrame=false
+        InsetsSource id=530a0001 type=navigationBars frame=[0,2337][1080,2400] visible=true flags=SUPPRESS_SCRIM insetsRoundedCornerFrame=false
