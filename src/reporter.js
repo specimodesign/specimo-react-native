@@ -298,13 +298,22 @@ export function installReporterHook() {
  * @param {{ nonce: string, report?: number, flatten?: (style: unknown) => object, log?: (line: string) => void }} o
  */
 export function reportTree(o) {
+  const tree = readTree(o);
+  if (!tree) return false;
+  // eslint-disable-next-line no-console
+  for (const line of encodeTreeLog(tree, o.nonce, o.report ?? 1)) (o.log ?? console.log)(line);
+  return true;
+}
+
+/**
+ * The measured tree of the Specimo screen that is on screen now, or null.
+ * @param {{ flatten?: (style: unknown) => object }} [o]
+ */
+export function readTree(o = {}) {
   for (const root of findRoots()) {
     let tree = null;
     try { tree = collectTree(root, { flatten: o.flatten }); } catch { tree = null; }
-    if (!tree) continue;
-    // eslint-disable-next-line no-console
-    for (const line of encodeTreeLog(tree, o.nonce, o.report ?? 1)) (o.log ?? console.log)(line);
-    return true;
+    if (tree) return tree;
   }
-  return false;
+  return null;
 }

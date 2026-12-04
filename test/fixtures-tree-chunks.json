@@ -1,0 +1,133 @@
+{
+ "tree": {
+  "type": "view",
+  "component": {
+   "name": "EventScreen",
+   "props": {}
+  },
+  "layout": {
+   "direction": "column",
+   "padding": [
+    40,
+    24,
+    0,
+    24
+   ],
+   "align": "stretch",
+   "justify": "start"
+  },
+  "style": {
+   "background": "#FFFFFF"
+  },
+  "size": {
+   "grow": 1
+  },
+  "children": [
+   {
+    "type": "view",
+    "id": "event-card",
+    "component": {
+     "name": "EventCard",
+     "props": {}
+    },
+    "layout": {
+     "direction": "column",
+     "gap": 12,
+     "padding": [
+      16,
+      16,
+      16,
+      16
+     ],
+     "align": "stretch",
+     "justify": "start"
+    },
+    "style": {
+     "background": "#F4F1EA",
+     "radius": 12,
+     "borderWidth": 1,
+     "borderColor": "#D9D4C7"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "Jazz night",
+      "font": {
+       "size": 22,
+       "weight": 700,
+       "color": "#1B1B1F"
+      }
+     },
+     {
+      "type": "text",
+      "text": "Piec Art, 20:00",
+      "font": {
+       "size": 15,
+       "color": "#5B5B66"
+      }
+     },
+     {
+      "type": "view",
+      "layout": {
+       "direction": "row",
+       "justify": "space-between",
+       "align": "center"
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "From 40 zł",
+        "font": {
+         "size": 15
+        }
+       },
+       {
+        "type": "button",
+        "id": "buy",
+        "component": {
+         "name": "PrimaryButton",
+         "props": {
+          "title": "Buy ticket"
+         }
+        },
+        "layout": {
+         "direction": "column",
+         "padding": [
+          12,
+          20,
+          12,
+          20
+         ],
+         "align": "stretch",
+         "justify": "start"
+        },
+        "style": {
+         "background": "#3355FF",
+         "radius": 8
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "Buy ticket",
+          "font": {
+           "size": 16,
+           "weight": 600,
+           "family": "Inter-SemiBold",
+           "color": "#FFFFFF"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "chunks": [
+  "eyJ0eXBlIjoidmlldyIsImNvbXBvbmVudCI6eyJuYW1lIjoiRXZlbnRTY3JlZW4iLCJwcm9wcyI6e319LCJsYXlvdXQiOnsiZGlyZWN0aW9uIjoiY29sdW1uIiwicGFkZGluZyI6WzQwLDI0LDAsMjRdLCJhbGlnbiI6InN0cmV0Y2giLCJqdXN0aWZ5Ijoic3RhcnQifSwic3R5bGUiOnsiYmFja2dyb3VuZCI6IiNGRkZGRkYifSwic2l6ZSI6eyJncm93IjoxfSwiY2hpbGRyZW4iOlt7InR5cGUiOiJ2aWV3IiwiaWQiOiJldmVudC1jYXJkIiwiY29tcG9uZW50Ijp7Im5hbWUiOiJFdmVudENhcmQiLCJwcm9wcyI6e319LCJsYXlvdXQiOnsiZGlyZWN0aW9uIjoiY29sdW1uIiwiZ2FwIjoxMiwicGFkZGluZyI6WzE2LDE2LDE2LDE2XSwiYWxpZ24iOiJzdHJldGNoIiwi",
+  "anVzdGlmeSI6InN0YXJ0In0sInN0eWxlIjp7ImJhY2tncm91bmQiOiIjRjRGMUVBIiwicmFkaXVzIjoxMiwiYm9yZGVyV2lkdGgiOjEsImJvcmRlckNvbG9yIjoiI0Q5RDRDNyJ9LCJjaGlsZHJlbiI6W3sidHlwZSI6InRleHQiLCJ0ZXh0IjoiSmF6eiBuaWdodCIsImZvbnQiOnsic2l6ZSI6MjIsIndlaWdodCI6NzAwLCJjb2xvciI6IiMxQjFCMUYifX0seyJ0eXBlIjoidGV4dCIsInRleHQiOiJQaWVjIEFydCwgMjA6MDAiLCJmb250Ijp7InNpemUiOjE1LCJjb2xvciI6IiM1QjVCNjYifX0seyJ0eXBlIjoidmlldyIsImxheW91dCI6eyJkaXJlY3Rpb24iOiJyb3ciLCJqdXN0aWZ5Ijoic3BhY2UtYmV0d2VlbiIsImFsaWduIjoiY2VudGVyIn0sImNoaWxkcmVu",
+  "IjpbeyJ0eXBlIjoidGV4dCIsInRleHQiOiJGcm9tIDQwIHrFgiIsImZvbnQiOnsic2l6ZSI6MTV9fSx7InR5cGUiOiJidXR0b24iLCJpZCI6ImJ1eSIsImNvbXBvbmVudCI6eyJuYW1lIjoiUHJpbWFyeUJ1dHRvbiIsInByb3BzIjp7InRpdGxlIjoiQnV5IHRpY2tldCJ9fSwibGF5b3V0Ijp7ImRpcmVjdGlvbiI6ImNvbHVtbiIsInBhZGRpbmciOlsxMiwyMCwxMiwyMF0sImFsaWduIjoic3RyZXRjaCIsImp1c3RpZnkiOiJzdGFydCJ9LCJzdHlsZSI6eyJiYWNrZ3JvdW5kIjoiIzMzNTVGRiIsInJhZGl1cyI6OH0sImNoaWxkcmVuIjpbeyJ0eXBlIjoidGV4dCIsInRleHQiOiJCdXkgdGlja2V0IiwiZm9udCI6eyJzaXplIjoxNiwid2VpZ2h0Ijo2MDAsImZhbWls",
+  "eSI6IkludGVyLVNlbWlCb2xkIiwiY29sb3IiOiIjRkZGRkZGIn19XX1dfV19XX0"
+ ]
+}

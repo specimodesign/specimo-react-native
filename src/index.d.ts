@@ -21,4 +21,6 @@ export declare function collectTree(fiber: unknown, options?: { rootTestID?: str
 export declare function findRoots(): unknown[];
 /** For builds without React's devtools hook: call before React Native renders. Returns false when a hook exists. */
 export declare function installReporterHook(): boolean;
+/** The measured tree of the Specimo screen that is on screen now, or null. */
+export declare function readTree(options?: { flatten?: (style: unknown) => unknown }): SpecimoTreeNode | null;
 export declare function resolveStyle(style: Record<string, unknown>, type: SpecimoTreeNode['type']): Partial<SpecimoTreeNode>;

@@ -64,3 +64,32 @@ test('reportTree: the app prints the tree of the mounted screen; without a hook 
   assert.match(lines[0], /^SPECIMO_TREE a1b2c3d4 2 1\/1 /);
   delete globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__;
 });
+
+// iOS: the tree goes to the XCUITest helper as accessibility values (the Swift side is TreeCollector.swift).
+import { encodeTreeChunks, treeChunkViews } from '../src/tree-log.js';
+import { existsSync as exists, readFileSync as read } from 'node:fs';
+
+const chunked = JSON.parse(read(new URL('./fixtures-tree-chunks.json', import.meta.url), 'utf8'));
+const swiftCopy = new URL('../../ios/Tests/SpecimoScreensTests/Fixtures/fixtures-tree-chunks.json', import.meta.url);
+const decode = (chunks) => JSON.parse(Buffer.from(chunks.join('').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+
+test('iOS chunks: base64url pieces of at most 500 characters that spell the tree', () => {
+  const chunks = encodeTreeChunks(chunked.tree);
+  assert.deepEqual(chunks, chunked.chunks, 'the same pieces the Swift test decodes');
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((c) => c.length <= 500 && /^[A-Za-z0-9_-]+$/.test(c)));
+  assert.deepEqual(decode(chunks), chunked.tree);
+  assert.deepEqual(decode(encodeTreeChunks({ type: 'text', text: 'zł — 日本語 🎟' })), { type: 'text', text: 'zł — 日本語 🎟' }, 'text outside ASCII survives');
+});
+
+test('iOS chunks: one invisible accessibility element per piece, or one that says why there is none', () => {
+  const views = treeChunkViews(['AAA', 'BBB']);
+  assert.deepEqual(views.map((v) => v.testID), ['specimo-tree-0-2', 'specimo-tree-1-2']);
+  assert.deepEqual(views[1].accessibilityValue, { text: 'BBB' });
+  assert.ok(views.every((v) => v.accessible === true && v.style.width === 1 && v.style.height === 1 && v.style.position === 'absolute'));
+  assert.deepEqual(treeChunkViews(null, 'no React tree').map((v) => [v.testID, v.accessibilityValue.text]), [['specimo-tree-none', 'no React tree']]);
+});
+
+test('the Swift helper decodes the same fixture', { skip: !exists(swiftCopy) && 'outside the monorepo' }, () => {
+  assert.deepEqual(JSON.parse(read(swiftCopy, 'utf8')), chunked);
+});

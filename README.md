@@ -116,7 +116,10 @@ measured in the app: 42 of 48 elements · estimated: style 3, font 2
 - Fonts are not uploaded yet: text falls back to the system font, with the weight taken from the font's name
   (`Geist_700Bold` → 700) when the style sets none.
 - Styles this format has no place for yet (`transform`, percentage sizes…) are listed by name in the import output,
-  never dropped silently. On iOS, React Native screens are still estimated from frames.
+  never dropped silently.
+- On iOS the tree goes to the `SpecimoSnapshot` UI test as accessibility values of a few invisible elements (Swift
+  package 0.4.0 or later). It needs a debug build: a release bundle carries no component names, and the host is only
+  active in `__DEV__` unless you pass `enabled`.
 
 ## 3. Capture on iOS
 

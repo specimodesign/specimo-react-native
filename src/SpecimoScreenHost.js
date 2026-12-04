@@ -5,13 +5,15 @@
  *   - the launch arguments `-specimoScreen <screen> -specimoState <state>` (iOS), used by the XCUITest `SpecimoSnapshot`.
  * The screen renders inside a view with testID "specimo-screen-root", the same root the iOS helper looks for.
  * When the deep link carries a capture nonce (`n=`), the host also prints the screen's measured tree to the device log
- * (DSGN-317, see reporter.js), so imports use the values the code set.
+ * (DSGN-317, see reporter.js), so imports use the values the code set. On iOS, where the capture is a UI test, the
+ * tree is shown to it as the values of invisible accessibility elements (see tree-log.js).
  * Plain JS (no JSX) so it works without a build step. Only active when `enabled` (default: __DEV__).
  */
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, Settings, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { parseSpecimoUrl } from './url.js';
-import { reportTree } from './reporter.js';
+import { readTree, reportTree } from './reporter.js';
+import { encodeTreeChunks, treeChunkViews } from './tree-log.js';
 
 export { parseSpecimoUrl };
 
@@ -61,6 +63,20 @@ export function SpecimoScreenHost({ screens, children = null, enabled = typeof _
     const timers = [150, 1000, 3000].map((ms) => setTimeout(send, ms));
     return () => timers.forEach(clearTimeout);
   }, [enabled, nonce, shown]);
+  // iOS, launched by the XCUITest helper (launch arguments, no nonce): the tree goes out as accessibility values.
+  const viaAccessibility = enabled && Platform.OS === 'ios' && !!target && !nonce;
+  const [chunks, setChunks] = useState(undefined);
+  useEffect(() => {
+    if (!viaAccessibility) return undefined;
+    setChunks(undefined);
+    const publish = (last) => () => {
+      const tree = readTree({ flatten: StyleSheet.flatten });
+      if (tree) setChunks(encodeTreeChunks(tree));
+      else if (last) setChunks(null);
+    };
+    const timers = [[150, false], [1000, false], [3000, true]].map(([ms, last]) => setTimeout(publish(last), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [viaAccessibility, shown]);
   if (!target) return children;
   const render = screens[target.screen];
   const content = render
@@ -73,5 +89,6 @@ export function SpecimoScreenHost({ screens, children = null, enabled = typeof _
     View,
     { key: `${target.screen}:${target.state}`, style: { flex: 1, paddingTop: top, paddingBottom: bottom } },
     React.createElement(View, { testID: ROOT_ID, collapsable: false, style: { flex: 1 } }, content),
+    ...(viaAccessibility && chunks !== undefined ? treeChunkViews(chunks).map((props) => React.createElement(View, props)) : []),
   );
 }

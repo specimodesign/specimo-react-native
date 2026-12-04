@@ -40,3 +40,43 @@ export function parseTreeLog(text, nonce) {
   }
   return null;
 }
+
+// ---- iOS: to the XCUITest helper, as accessibility values ----
+// On iOS the capture is a UI test in another process, which reads the screen's accessibility tree. The app shows the
+// tree as the values of invisible elements `specimo-tree-<index>-<count>`: base64url text in pieces of at most 500
+// characters (a longer value is cut off on its way to the test). The Swift side is TreeCollector.swift.
+const PIECE = 500;
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** UTF-8 bytes of a string, without TextEncoder (not in every React Native runtime). */
+function utf8(text) {
+  const out = [];
+  for (const ch of unescape(encodeURIComponent(text))) out.push(ch.charCodeAt(0));
+  return out;
+}
+
+/** @returns {string[]} the tree's JSON as base64url (no padding), in pieces of at most 500 characters */
+export function encodeTreeChunks(tree) {
+  const bytes = utf8(JSON.stringify(tree));
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
+    text += B64[a >> 2] + B64[((a & 3) << 4) | ((b ?? 0) >> 4)];
+    if (b !== undefined) text += B64[((b & 15) << 2) | ((c ?? 0) >> 6)];
+    if (c !== undefined) text += B64[c & 63];
+  }
+  const n = Math.max(1, Math.ceil(text.length / PIECE));
+  return Array.from({ length: n }, (_, i) => text.slice(i * PIECE, (i + 1) * PIECE));
+}
+
+/**
+ * Props of the views that carry the pieces (or the one that says why there is no tree): 1 × 1, clear, out of the flow.
+ * @param {string[] | null} chunks
+ * @param {string} [reason]
+ */
+export function treeChunkViews(chunks, reason = 'no React tree') {
+  const style = { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0.01 };
+  const view = (testID, text) => ({ key: testID, testID, accessible: true, accessibilityValue: { text }, pointerEvents: 'none', collapsable: false, style });
+  if (!chunks) return [view('specimo-tree-none', reason)];
+  return chunks.map((c, i) => view(`specimo-tree-${i}-${chunks.length}`, c));
+}
