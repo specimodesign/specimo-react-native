@@ -110,8 +110,13 @@ measured in the app: 42 of 48 elements · estimated: style 3, font 2
 - `--no-tree` turns it off. If the app reports no tree, the capture says so and the snapshot works as before.
 - Component names let you map your components without touching ids: in `specimo.components.json`,
   `"types": { "PrimaryButton": { "component": "button", "variantProp": "variant", "defaultVariant": "primary" } }`.
-- Styles this format has no place for yet (`transform`, shadows, percentage sizes…) are listed by name in the import
-  output, never dropped silently. On iOS, React Native screens are still estimated from frames.
+- On the new architecture the reporter also reads each view's frame. That gives real line heights for text that sets
+  none, the inset a native safe-area view adds, and the place to cut icons and photos from the screenshot (a
+  full-screen background photo therefore includes what is drawn over it).
+- Fonts are not uploaded yet: text falls back to the system font, with the weight taken from the font's name
+  (`Geist_700Bold` → 700) when the style sets none.
+- Styles this format has no place for yet (`transform`, percentage sizes…) are listed by name in the import output,
+  never dropped silently. On iOS, React Native screens are still estimated from frames.
 
 ## 3. Capture on iOS
 

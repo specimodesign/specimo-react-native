@@ -21,7 +21,7 @@ const f = (type, props, ...kids) => {
 };
 const flatten = (s) => (Array.isArray(s) ? Object.assign({}, ...s.flat(Infinity).filter(Boolean)) : s);
 // Components as React sees them: functions, and memo/forwardRef wrappers around functions.
-function View() {} function Text() {} function Pressable() {} function Screen() {} function PrimaryButton() {} function SpecimoScreenHost() {}
+function View() {} function Text() {} function Pressable() {} function EventScreen() {} function PrimaryButton() {} function SpecimoScreenHost() {}
 const EventCard = { $$typeof: Symbol.for('react.memo'), type: function EventCard() {} };
 const view = (props, ...kids) => f(View, props, f('RCTView', props, ...kids));
 const text = (style, s) => f(Text, { style }, f('RCTText', { style }, s));
@@ -36,7 +36,7 @@ const app = f(SpecimoScreenHost, {},
   f('RCTView', { style: { flex: 1, paddingTop: 24 } },
     f('RCTText', {}, 'outside the screen'),
     f('RCTView', { testID: 'specimo-screen-root', style: { flex: 1 } },
-      f(Screen, {},
+      f(EventScreen, {},
         view({ style: { paddingHorizontal: 24, paddingTop: 40, backgroundColor: '#fff', flex: 1 } },
           f(EventCard, { event: { title: 'Jazz night' } },
             view({ testID: 'event-card', style: styles.card },
@@ -113,4 +113,48 @@ test('findRoots: none without a hook; the roots of every renderer with one; our 
   assert.deepEqual(findRoots(), [app]);
   assert.equal(installReporterHook(), false, 'an existing hook is left alone');
   delete globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__;
+});
+
+test('found on a real app: absolute layers, text details, size limits, per-side borders and corners, shadows', () => {
+  assert.deepEqual(resolveStyle({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, 'view').position, { top: 0, right: 0, bottom: 0, left: 0 });
+  assert.ok(!('position' in resolveStyle({ position: 'relative', top: 4 }, 'view')), 'only absolute layers leave the flow');
+  assert.deepEqual(resolveStyle({ fontSize: 14, letterSpacing: -0.2, textDecorationLine: 'underline', textDecorationColor: '#000' }, 'text'), { font: { size: 14, letterSpacing: -0.2, decoration: 'underline' } });
+  assert.deepEqual(resolveStyle({ minHeight: 52, maxWidth: 420, minWidth: 44, alignSelf: 'center', flex: 1, flexGrow: 1 }, 'view').size, { grow: 1, minWidth: 44, minHeight: 52, maxWidth: 420, self: 'center' });
+  assert.deepEqual(resolveStyle({ borderBottomLeftRadius: 28, borderBottomRightRadius: 28, borderTopWidth: 1, borderTopColor: '#E3E6DF' }, 'view').style, { radius: [0, 0, 28, 28], borderWidth: [1, 0, 0, 0], borderColor: '#E3E6DF' });
+  assert.deepEqual(resolveStyle({ shadowColor: '#14232F', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 } }, 'view').style, { shadow: { x: 0, y: 10, blur: 24, color: '#14232F1F' } });
+  assert.deepEqual(resolveStyle({ paddingVertical: 12, paddingHorizontal: 16, fontSize: 16 }, 'input'), { layout: { padding: [12, 16, 12, 16] }, font: { size: 16 } });
+  for (const style of [{ flex: 1, flexGrow: 1 }, { position: 'absolute', top: 0 }, { minHeight: 1, alignSelf: 'flex-start' }, { letterSpacing: 1 }]) assert.ok(!('untranslated' in resolveStyle(style, 'view')), JSON.stringify(style));
+});
+
+test('found on a real app: vector icons are pictures, and library internals are not your components', () => {
+  function Svg() {} function Path() {} function ScreenStack() {} function Suspender() {} function SafeAreaProviderCompat() {} function InternalTextInput() {} function Field() {}
+  const t = collectTree(f('RCTView', { testID: 'specimo-screen-root' },
+    f(SafeAreaProviderCompat, {}, f(ScreenStack, {}, f(Suspender, {}, f('RNSScreen', { style: { flex: 1 } },
+      f(Field, { label: 'Email' }, f('RCTView', { style: { gap: 6 } },
+        f(Svg, { width: 20, height: 20 }, f('RNSVGSvgView', { style: { width: 20, height: 20 } }, f(Path, {}, f('RNSVGPath', {})))),
+        f(InternalTextInput, {}, f('AndroidTextInput', { placeholder: 'anna@example.com', style: { paddingVertical: 12, fontSize: 16 } }))))))))), { flatten });
+  assert.ok(!t.component, 'navigation and safe-area wrappers are not design-system components');
+  const field = t.children[0];
+  assert.deepEqual(field.component, { name: 'Field', props: { label: 'Email' } });
+  const [icon, input] = field.children;
+  assert.deepEqual(icon, { type: 'image', size: { width: 20, height: 20 } });
+  assert.deepEqual([input.type, input.text, input.layout.padding, input.component], ['input', 'anna@example.com', [12, 0, 12, 0], undefined]);
+});
+
+test('found on a real app: measured frames, padding a native safe-area view adds, and what a text field shows', () => {
+  function Field() {} function Screen() {}
+  const frames = new Map();
+  const at = (fiber, frame) => { frames.set(fiber, frame); return fiber; };
+  const title = at(f('RCTText', { style: { fontSize: 28 } }, 'Welcome back'), [20, 152, 300, 34]);
+  const safe = at(f('RNCSafeAreaView', { style: { flex: 1 } }, title), [0, 100, 411, 738]);
+  const input = at(f('AndroidTextInput', { accessibilityLabel: 'Email', placeholder: 'anna@example.com' }), [20, 300, 371, 52]);
+  const root = at(f('RCTView', { testID: 'specimo-screen-root' }, f(Screen, { screenId: 'x' }, at(f('RNSScreen', { style: { flex: 1 } }, safe, f(Field, {}, input)), [0, 100, 411, 738]))), [0, 100, 411, 738]);
+  const t = collectTree(root, { flatten, measure: (fiber) => frames.get(fiber) ?? null });
+  assert.deepEqual(t.frame, [0, 0, 411, 738], 'frames are relative to the screen root');
+  assert.ok(!t.component, "react-native-screens' Screen is not a design-system component");
+  const [area, field] = t.children;
+  assert.deepEqual(area.layout.padding, [52, 0, 0, 0], 'the inset a native safe-area view adds above its content, read from the frames');
+  assert.deepEqual(area.children[0].frame, [20, 52, 300, 34]);
+  assert.deepEqual([field.type, field.text, field.label, field.component.name], ['input', 'anna@example.com', 'Email', 'Field']);
+  assert.ok(!('frame' in collectTree(root, { flatten, measure: () => null })), 'no frames when the platform cannot measure');
 });
